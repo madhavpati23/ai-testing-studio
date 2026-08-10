@@ -1,0 +1,779 @@
+<title>How AI Agents Actually Work</title>
+<style>
+  :root {
+    --ground: #EEF0F1;
+    --surface: #F7F8F8;
+    --sunk: #E4E7E8;
+    --ink: #16202A;
+    --muted: #5C6B78;
+    --rule: #D3D9DC;
+    --accent: #0B6E5F;
+    --accent-soft: #D9E8E4;
+    --signal: #C2571A;
+    --signal-soft: #F4E2D6;
+    --shadow: rgba(22, 32, 42, 0.07);
+
+    --serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
+    --sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "Cascadia Mono", Consolas, "SF Mono", "Roboto Mono", monospace;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ground: #10161B;
+      --surface: #171F26;
+      --sunk: #1C262E;
+      --ink: #E4E9EC;
+      --muted: #93A3AE;
+      --rule: #2A353E;
+      --accent: #4FBBA1;
+      --accent-soft: #17322D;
+      --signal: #E08B4C;
+      --signal-soft: #332316;
+      --shadow: rgba(0, 0, 0, 0.4);
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --ground: #10161B;
+    --surface: #171F26;
+    --sunk: #1C262E;
+    --ink: #E4E9EC;
+    --muted: #93A3AE;
+    --rule: #2A353E;
+    --accent: #4FBBA1;
+    --accent-soft: #17322D;
+    --signal: #E08B4C;
+    --signal-soft: #332316;
+    --shadow: rgba(0, 0, 0, 0.4);
+  }
+
+  body {
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--serif);
+    font-size: 18px;
+    line-height: 1.65;
+    margin: 0;
+    padding: 0 24px 96px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap {
+    max-width: 1080px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .col {
+    max-width: 34em;
+    margin: 0 auto;
+    width: 100%;
+  }
+
+  /* ---- masthead ---- */
+
+  header.mast {
+    padding: 88px 0 40px;
+    border-bottom: 2px solid var(--ink);
+    margin-bottom: 8px;
+  }
+
+  .kicker {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 20px;
+  }
+
+  h1 {
+    font-family: var(--sans);
+    font-weight: 700;
+    font-size: clamp(38px, 6.5vw, 66px);
+    line-height: 1.02;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+    margin: 0 0 22px;
+  }
+
+  .standfirst {
+    font-size: clamp(19px, 2.4vw, 22px);
+    line-height: 1.5;
+    color: var(--muted);
+    max-width: 30em;
+    margin: 0;
+  }
+
+  .mast-meta {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 0.06em;
+    margin: 32px 0 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 28px;
+  }
+
+  /* ---- sections ---- */
+
+  section {
+    padding: 60px 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 0;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  h2 {
+    font-family: var(--sans);
+    font-weight: 700;
+    font-size: clamp(27px, 3.6vw, 35px);
+    line-height: 1.12;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+    margin: 0;
+  }
+
+  h3 {
+    font-family: var(--sans);
+    font-weight: 650;
+    font-size: 19px;
+    letter-spacing: -0.01em;
+    margin: 14px 0 0;
+  }
+
+  p { margin: 0; }
+
+  .col > * + p, .col > * + h3 { margin-top: 18px; }
+
+  strong { font-weight: 700; }
+
+  em.term {
+    font-style: normal;
+    font-family: var(--mono);
+    font-size: 0.86em;
+    background: var(--sunk);
+    padding: 2px 6px;
+    border-radius: 3px;
+  }
+
+  ul, ol {
+    margin: 0;
+    padding-left: 1.3em;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  li::marker { color: var(--accent); }
+
+  a { color: var(--accent); text-underline-offset: 3px; }
+  a:focus-visible, button:focus-visible {
+    outline: 2px solid var(--signal);
+    outline-offset: 3px;
+  }
+
+  /* ---- pull quote / big idea ---- */
+
+  .bigidea {
+    border-left: 3px solid var(--signal);
+    padding: 4px 0 4px 22px;
+    font-size: clamp(21px, 3vw, 25px);
+    line-height: 1.34;
+    font-family: var(--sans);
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+
+  /* ---- diagram band ---- */
+
+  .band {
+    margin: 40px 0 8px;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    padding: 30px 28px 26px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .band-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 0;
+  }
+
+  .scroller {
+    overflow-x: auto;
+    max-width: 100%;
+  }
+
+  svg.dia {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .dia text {
+    font-family: var(--mono);
+    fill: var(--ink);
+  }
+  .dia .lbl { font-size: 12.5px; }
+  .dia .lbl-sm { font-size: 11px; fill: var(--muted); }
+  .dia .lbl-lg { font-size: 14px; font-weight: 600; }
+  .dia .box {
+    fill: var(--surface);
+    stroke: var(--rule);
+    stroke-width: 1.5;
+  }
+  .dia .box-accent { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
+  .dia .box-model { fill: var(--signal-soft); stroke: var(--signal); stroke-width: 2; }
+  .dia .arrow { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+  .dia .arrow-accent { stroke: var(--accent); stroke-width: 2; fill: none; }
+  .dia .on-model { fill: var(--signal); }
+
+  .caption {
+    font-size: 15px;
+    color: var(--muted);
+    line-height: 1.5;
+    margin: 0;
+    max-width: 46em;
+  }
+
+  /* ---- steps ---- */
+
+  .steps {
+    list-style: none;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    counter-reset: step;
+  }
+
+  .steps > li {
+    counter-increment: step;
+    display: grid;
+    grid-template-columns: 52px 1fr;
+    gap: 0 20px;
+    padding: 26px 0;
+    border-top: 1px solid var(--rule);
+  }
+
+  .steps > li:last-child { border-bottom: 1px solid var(--rule); }
+
+  .steps > li::before {
+    content: counter(step, decimal-leading-zero);
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--accent);
+    letter-spacing: 0.06em;
+    padding-top: 4px;
+  }
+
+  .steps h3 { margin: 0 0 8px; }
+  .steps p { margin: 0 0 10px; }
+  .steps p:last-child { margin-bottom: 0; }
+
+  /* ---- code ---- */
+
+  pre {
+    background: var(--sunk);
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    padding: 16px 18px;
+    overflow-x: auto;
+    margin: 0;
+  }
+
+  code {
+    font-family: var(--mono);
+    font-size: 13.5px;
+    line-height: 1.6;
+    color: var(--ink);
+  }
+
+  /* ---- failure cards ---- */
+
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 1px;
+    background: var(--rule);
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    overflow: hidden;
+    margin-top: 6px;
+  }
+
+  .card {
+    background: var(--surface);
+    padding: 22px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .card h3 { margin: 0; font-size: 17px; }
+  .card p { font-size: 15.5px; line-height: 1.5; color: var(--muted); }
+  .card .tell {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--signal);
+  }
+
+  /* ---- glossary ---- */
+
+  dl.gloss {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  dl.gloss > div {
+    display: grid;
+    grid-template-columns: minmax(140px, 190px) 1fr;
+    gap: 4px 24px;
+    padding: 16px 0;
+    border-top: 1px solid var(--rule);
+  }
+
+  dl.gloss > div:last-child { border-bottom: 1px solid var(--rule); }
+
+  dt {
+    font-family: var(--mono);
+    font-size: 13.5px;
+    color: var(--accent);
+    letter-spacing: -0.01em;
+  }
+
+  dd {
+    margin: 0;
+    font-size: 16.5px;
+    line-height: 1.55;
+  }
+
+  @media (max-width: 620px) {
+    dl.gloss > div { grid-template-columns: 1fr; gap: 6px; }
+    .steps > li { grid-template-columns: 1fr; gap: 6px; }
+    .steps > li::before { padding-top: 0; }
+    body { font-size: 17px; padding: 0 18px 72px; }
+    header.mast { padding-top: 56px; }
+    .band { padding: 22px 16px 20px; }
+  }
+
+  footer.end {
+    margin-top: 72px;
+    padding-top: 26px;
+    border-top: 2px solid var(--ink);
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--muted);
+    line-height: 1.7;
+  }
+</style>
+
+<div class="wrap">
+
+  <header class="mast col">
+    <p class="kicker">A plain-English guide</p>
+    <h1>How AI agents actually work</h1>
+    <p class="standfirst">There are only three ideas here: a machine that guesses the next word, a way to give it hands, and a way to give it a library. Everything else is detail.</p>
+    <p class="mast-meta"><span>No coding required to read</span><span>About 15 minutes</span></p>
+  </header>
+
+  <section class="col">
+    <p class="eyebrow">Start here</p>
+    <h2>An LLM is a machine that guesses the next word</h2>
+    <p>That is genuinely the whole thing. A large language model — an <em class="term">LLM</em> — has read an enormous amount of text and learned one skill from it: given some words, guess what word comes next.</p>
+    <p>Type <strong>"The capital of France is"</strong> and it computes that "Paris" is overwhelmingly the most likely next word. It says Paris. Then it looks at everything including "Paris" and guesses again. And again. That is how you get whole paragraphs — one word at a time, each one a guess informed by everything before it.</p>
+  </section>
+
+  <div class="band">
+    <p class="band-label">Figure 1 — One word at a time</p>
+    <div class="scroller">
+      <svg class="dia" viewBox="0 0 720 190" role="img" aria-label="Diagram showing the text 'The capital of France is' entering a model, which outputs candidate next words with probabilities: Paris 94 percent, Lyon 2 percent, home 1 percent.">
+        <rect x="8" y="62" width="196" height="46" rx="4" class="box"/>
+        <text class="lbl" x="22" y="90">The capital of France is</text>
+
+        <path class="arrow" d="M212 85 H 268" stroke-dasharray="0"/>
+        <path class="arrow" d="M262 79 l 8 6 l -8 6" stroke-linejoin="round"/>
+
+        <rect x="276" y="52" width="130" height="66" rx="4" class="box-model"/>
+        <text class="lbl-lg on-model" x="303" y="80">THE MODEL</text>
+        <text class="lbl-sm" x="299" y="100" fill="currentColor">guesses next</text>
+
+        <path class="arrow" d="M414 85 H 470"/>
+        <path class="arrow" d="M464 79 l 8 6 l -8 6" stroke-linejoin="round"/>
+
+        <rect x="480" y="22" width="230" height="34" rx="3" class="box-accent"/>
+        <text class="lbl" x="494" y="44">Paris</text>
+        <text class="lbl" x="640" y="44" text-anchor="end">94%</text>
+
+        <rect x="480" y="66" width="118" height="34" rx="3" class="box"/>
+        <text class="lbl" x="494" y="88">Lyon</text>
+        <text class="lbl-sm" x="580" y="88" text-anchor="end">2%</text>
+
+        <rect x="480" y="110" width="118" height="34" rx="3" class="box"/>
+        <text class="lbl" x="494" y="132">home</text>
+        <text class="lbl-sm" x="580" y="132" text-anchor="end">1%</text>
+
+        <text class="lbl-sm" x="480" y="168">it picks one, adds it to the sentence, and starts over</text>
+      </svg>
+    </div>
+    <p class="caption">The model does not look anything up and does not "know" France. It has seen the pattern so many times that Paris is the overwhelming favourite.</p>
+  </div>
+
+  <section class="col">
+    <p>This explains almost every strange thing you have seen an AI do.</p>
+    <p>It explains why it <strong>makes things up with total confidence</strong> — a plausible-sounding wrong answer and a correct answer look identical to a machine that is only judging what sounds likely. It explains why it can be <strong>brilliant and then absurd in the same paragraph</strong>. And it explains why asking the same question twice gives different wording: there is a deliberate dice-roll in which likely word it picks.</p>
+    <p class="bigidea">Nothing you build on top changes this. Everything that follows is about working around it.</p>
+  </section>
+
+  <section class="col">
+    <p class="eyebrow">The three gaps</p>
+    <h2>What a raw model cannot do</h2>
+    <p>A model on its own, in a chat box, has three hard limits. Every piece of AI plumbing you will ever hear about exists to patch one of them.</p>
+    <ul>
+      <li><strong>It doesn't know your things.</strong> Its training stopped at some point in the past, and it never saw your company's documents, your emails, or today's news.</li>
+      <li><strong>It can't do anything.</strong> It emits text. It cannot send an email, check a price, or run a program. It can write a beautiful description of sending an email while sending nothing.</li>
+      <li><strong>It doesn't remember.</strong> Each request starts cold. Chat apps fake continuity by quietly re-sending the earlier conversation every single time.</li>
+    </ul>
+    <p>The fix for the second gap is <strong>tools</strong>. The fix for the first is <strong>RAG</strong>. Put tools in a loop and you have an <strong>agent</strong>. That's the rest of this guide.</p>
+  </section>
+
+  <section class="col">
+    <p class="eyebrow">Tools</p>
+    <h2>Giving the model hands</h2>
+    <p>Here's the part that surprises people: the model still only produces text. You just agreed to treat some of that text as an instruction.</p>
+    <p>You tell the model, in plain words at the start: <em>"You can search the web. If you want to, write SEARCH followed by your query, and stop."</em> Ordinary software watches for that. When it appears, your code — not the model — runs the actual search, and pastes the results back into the conversation. Then the model continues, now with the results in front of it.</p>
+    <p>That's it. That's tool use. The model never touches the internet. It writes a request; your program is the one with hands.</p>
+  </section>
+
+  <div class="band">
+    <p class="band-label">Figure 2 — Who actually does the work</p>
+    <div class="scroller">
+      <svg class="dia" viewBox="0 0 720 230" role="img" aria-label="Diagram: the model writes a search request as text, the program performs the real search, and pastes the result back for the model to read.">
+        <rect x="10" y="14" width="700" height="90" rx="5" fill="none" stroke="var(--signal)" stroke-width="1.5" stroke-dasharray="5 4"/>
+        <text class="lbl-sm on-model" x="24" y="34">THE MODEL — only ever writes text</text>
+
+        <rect x="30" y="46" width="210" height="42" rx="4" class="box-model"/>
+        <text class="lbl" x="46" y="72">SEARCH: euro rate today</text>
+
+        <rect x="470" y="46" width="220" height="42" rx="4" class="box-model"/>
+        <text class="lbl" x="486" y="72">"It's 1.09 dollars."</text>
+
+        <path class="arrow-accent" d="M135 92 V 128 H 300"/>
+        <path class="arrow-accent" d="M294 122 l 8 6 l -8 6" stroke-linejoin="round"/>
+
+        <rect x="10" y="146" width="700" height="72" rx="5" fill="none" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="5 4"/>
+        <text class="lbl-sm" x="24" y="166" fill="var(--accent)">YOUR PROGRAM — has the actual hands</text>
+
+        <rect x="270" y="112" width="180" height="34" rx="4" class="box-accent"/>
+        <text class="lbl" x="288" y="134">runs the real search</text>
+
+        <path class="arrow-accent" d="M450 128 H 580 V 92"/>
+        <path class="arrow-accent" d="M574 98 l 6 -8 l 6 8" stroke-linejoin="round"/>
+
+        <text class="lbl-sm" x="30" y="192">1. model asks</text>
+        <text class="lbl-sm" x="288" y="192">2. program acts</text>
+        <text class="lbl-sm" x="530" y="192">3. model answers</text>
+      </svg>
+    </div>
+    <p class="caption">The dotted boxes matter. Everything on top is text. Everything real happens on the bottom row, in normal software you control.</p>
+  </div>
+
+  <section class="col">
+    <p class="eyebrow">Agents</p>
+    <h2>An agent is that, in a loop</h2>
+    <p>One tool call answers a simple question. Real tasks need several, and the model can't know in advance which ones — it has to see the result of step one before it can choose step two.</p>
+    <p>So you put it in a loop: <strong>think, act, look at what happened, repeat.</strong> The model decides each time whether it now has enough to answer or needs another tool. When it answers instead of calling a tool, the loop ends.</p>
+    <p>An agent is a language model in a while-loop with tools attached. There is no other secret ingredient.</p>
+  </section>
+
+  <div class="band">
+    <p class="band-label">Figure 3 — The loop</p>
+    <div class="scroller">
+      <svg class="dia" viewBox="0 0 720 280" role="img" aria-label="Diagram of the agent loop: a request goes to the model, which either calls a tool and observes the result before looping back, or produces a final answer.">
+        <rect x="10" y="118" width="112" height="42" rx="4" class="box"/>
+        <text class="lbl" x="34" y="144">Your request</text>
+
+        <path class="arrow" d="M128 139 H 186"/>
+        <path class="arrow" d="M180 133 l 8 6 l -8 6" stroke-linejoin="round"/>
+
+        <rect x="196" y="110" width="150" height="58" rx="4" class="box-model"/>
+        <text class="lbl-lg on-model" x="224" y="134">THE MODEL</text>
+        <text class="lbl-sm" x="219" y="154" fill="currentColor">decides what next</text>
+
+        <path class="arrow-accent" d="M271 106 V 62 H 470"/>
+        <path class="arrow-accent" d="M464 56 l 8 6 l -8 6" stroke-linejoin="round"/>
+        <text class="lbl-sm" x="288" y="52" fill="var(--accent)">needs more →</text>
+
+        <rect x="478" y="40" width="160" height="44" rx="4" class="box-accent"/>
+        <text class="lbl" x="508" y="67">use a tool</text>
+
+        <path class="arrow-accent" d="M558 88 V 116"/>
+        <rect x="478" y="118" width="160" height="44" rx="4" class="box"/>
+        <text class="lbl" x="496" y="145">see what came back</text>
+
+        <path class="arrow-accent" d="M558 166 V 196 H 271 V 174"/>
+        <path class="arrow-accent" d="M265 180 l 6 -8 l 6 8" stroke-linejoin="round"/>
+        <text class="lbl-sm" x="330" y="214" fill="var(--accent)">round and round until it has enough</text>
+
+        <path class="arrow" d="M221 172 V 244 H 380"/>
+        <path class="arrow" d="M374 238 l 8 6 l -8 6" stroke-linejoin="round"/>
+        <text class="lbl-sm" x="130" y="248">done →</text>
+
+        <rect x="390" y="222" width="150" height="42" rx="4" class="box"/>
+        <text class="lbl" x="414" y="248">Final answer</text>
+      </svg>
+    </div>
+    <p class="caption">A "step limit" — usually ten or so — stops the loop if it never decides it's finished. Without one, an agent that gets confused will happily spin forever.</p>
+  </div>
+
+  <section class="col">
+    <p class="eyebrow">RAG</p>
+    <h2>Giving the model a library</h2>
+    <p><strong>RAG</strong> stands for retrieval-augmented generation, which sounds far more sophisticated than it is. The plain version: <strong>look up the relevant pages first, paste them into the question, then ask.</strong></p>
+    <p>Think of a new employee on day one with a company handbook. They haven't memorised it. When you ask about the refund policy, they flip to the right page, read it, and answer. They didn't learn anything permanently — they just had the right page open.</p>
+    <p>Every AI system that "knows your documents" is doing this. It is not trained on your documents. It is handed a few relevant paragraphs half a second before it answers.</p>
+    <h3>How it finds the right page</h3>
+    <p>The clever bit is searching by <em>meaning</em> rather than by matching words. Each chunk of your documents gets converted into a long list of numbers that captures roughly what it's about — an <em class="term">embedding</em>. Similar meanings end up with similar numbers.</p>
+    <p>So when someone asks <strong>"how do I get my money back?"</strong>, that question becomes numbers too, and the closest chunk is the refund policy — even though it says "reimbursement" and shares not one word with the question.</p>
+  </section>
+
+  <div class="band">
+    <p class="band-label">Figure 4 — Retrieval before generation</p>
+    <div class="scroller">
+      <svg class="dia" viewBox="0 0 720 250" role="img" aria-label="Diagram: a question searches a document library by meaning, the three closest chunks are pasted into the prompt alongside the question, and the model answers from them.">
+        <rect x="10" y="16" width="150" height="40" rx="4" class="box"/>
+        <text class="lbl" x="24" y="41">"Get my money back?"</text>
+
+        <path class="arrow" d="M85 60 V 92"/>
+        <path class="arrow" d="M79 86 l 6 8 l 6 -8" stroke-linejoin="round"/>
+
+        <rect x="10" y="96" width="150" height="44" rx="4" class="box-accent"/>
+        <text class="lbl" x="26" y="123">search by meaning</text>
+
+        <text class="lbl-sm" x="10" y="168">your documents,</text>
+        <text class="lbl-sm" x="10" y="184">chopped into chunks</text>
+
+        <rect x="196" y="20" width="180" height="30" rx="3" class="box-accent"/>
+        <text class="lbl" x="210" y="40">refund &amp; reimbursement</text>
+
+        <rect x="196" y="58" width="180" height="30" rx="3" class="box-accent"/>
+        <text class="lbl" x="210" y="78">returns window: 30 days</text>
+
+        <rect x="196" y="96" width="180" height="30" rx="3" class="box-accent"/>
+        <text class="lbl" x="210" y="116">how to start a claim</text>
+
+        <rect x="196" y="134" width="180" height="30" rx="3" class="box" opacity="0.5"/>
+        <text class="lbl-sm" x="210" y="154">office parking rules</text>
+
+        <rect x="196" y="172" width="180" height="30" rx="3" class="box" opacity="0.5"/>
+        <text class="lbl-sm" x="210" y="192">holiday allowance</text>
+
+        <path class="arrow" d="M166 118 H 190"/>
+        <text class="lbl-sm" x="196" y="222">top 3 win — the rest stay shut</text>
+
+        <path class="arrow-accent" d="M382 72 H 434"/>
+        <path class="arrow-accent" d="M428 66 l 8 6 l -8 6" stroke-linejoin="round"/>
+
+        <rect x="444" y="16" width="264" height="110" rx="4" class="box"/>
+        <text class="lbl-sm" x="458" y="38">THE PROMPT — assembled fresh</text>
+        <text class="lbl" x="458" y="62">Here are 3 pages:</text>
+        <text class="lbl-sm" x="458" y="82">[refund] [returns] [claims]</text>
+        <text class="lbl" x="458" y="106">Now: get my money back?</text>
+
+        <path class="arrow" d="M576 130 V 158"/>
+        <path class="arrow" d="M570 152 l 6 8 l 6 -8" stroke-linejoin="round"/>
+
+        <rect x="486" y="162" width="180" height="44" rx="4" class="box-model"/>
+        <text class="lbl-lg on-model" x="514" y="190">THE MODEL</text>
+
+        <text class="lbl-sm" x="444" y="230">answers from the pages it was handed</text>
+      </svg>
+    </div>
+    <p class="caption">The model learns nothing here. Ask it the same thing tomorrow and the whole lookup happens again from scratch — which is exactly why updating a document updates the answers immediately.</p>
+  </div>
+
+  <section class="col">
+    <p class="eyebrow">Putting it together</p>
+    <h2>The whole picture</h2>
+    <p>A working assistant is usually all three at once. RAG hands it the knowledge, tools give it hands, the loop lets it take more than one step. Someone asks a question; the system finds the relevant pages, notices it also needs today's order status, calls a tool to fetch it, and only then writes an answer.</p>
+    <p>Stripped down, that's four moving parts, and only one of them is the AI:</p>
+    <ul>
+      <li><strong>The model</strong> — rented from a provider, or run on your own computer.</li>
+      <li><strong>The instructions</strong> — plain text telling it its job, its limits, and its tools.</li>
+      <li><strong>The tools</strong> — ordinary functions you wrote.</li>
+      <li><strong>The loop</strong> — the code that keeps going until it's done.</li>
+    </ul>
+    <p class="bigidea">Most of building an agent is normal software work. The AI part is one call in the middle.</p>
+  </section>
+
+  <section class="col">
+    <p class="eyebrow">Build one</p>
+    <h2>Six steps, in this order</h2>
+    <p>Order matters here — each step is only testable once the one before it works. Skipping ahead is the single most common way people end up stuck.</p>
+    <ol class="steps">
+      <li>
+        <h3>Pick one job it does</h3>
+        <p>Not "an assistant." Something you could describe to a colleague in a sentence: answers questions about our returns policy, drafts replies to support emails, checks whether a page is broken.</p>
+        <p>Narrow agents work. Broad ones disappoint everybody.</p>
+      </li>
+      <li>
+        <h3>Get a model responding</h3>
+        <p>Either sign up with a provider and get a key, or install something like Ollama and run a model on your own machine — free, private, a bit slower and a bit less clever.</p>
+        <p>Send it "hello" and get a reply back in your own code. Nothing else works until this does.</p>
+      </li>
+      <li>
+        <h3>Write the instructions</h3>
+        <p>A paragraph of plain English that goes at the top of every conversation: who it is, what it does, what it must never do, and what to say when it doesn't know.</p>
+        <p>This is the highest-leverage writing you will do. People skip past it toward the code and then spend a week wondering why the thing behaves oddly.</p>
+      </li>
+      <li>
+        <h3>Add one tool</h3>
+        <p>Just one, and a boring one — look up an order, check the date. Describe it to the model, watch for the request in what it writes back, run the function, hand the result back.</p>
+        <p>Get one tool completely solid before adding a second. Two half-working tools are much harder to debug than one.</p>
+      </li>
+      <li>
+        <h3>Close the loop</h3>
+        <p>Wrap it: while the model is asking for tools, keep running them and handing back results. Stop when it gives a plain answer instead.</p>
+        <p>Set a hard step limit — ten is fine — so a confused agent gives up rather than spinning.</p>
+      </li>
+      <li>
+        <h3>Add documents, if it needs them</h3>
+        <p>Only now, and only if the job actually requires knowledge the model lacks. Chunk the documents, embed them, store them, retrieve the top few per question.</p>
+        <p>Plenty of useful agents never need this step. Don't build a library for an agent that only needs hands.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="col">
+    <p class="eyebrow">Reality check</p>
+    <h2>What goes wrong, and how to tell</h2>
+    <p>These four cover most of the trouble. The useful skill is telling them apart quickly, because they look identical from the outside — a confident answer that happens to be wrong.</p>
+  </section>
+
+  <div class="cards">
+    <div class="card">
+      <p class="tell">Tell: fluent but false</p>
+      <h3>It invents things</h3>
+      <p>A likely-sounding answer and a true one are the same thing to the machine. Ask for sources and check them; treat unsourced specifics as unverified.</p>
+    </div>
+    <div class="card">
+      <p class="tell">Tell: right docs, wrong answer</p>
+      <h3>The search missed</h3>
+      <p>The answer was in your documents but the wrong chunks were pulled, so it answered from nothing. Always look at what was retrieved before blaming the model.</p>
+    </div>
+    <div class="card">
+      <p class="tell">Tell: same tool, again and again</p>
+      <h3>The loop gets stuck</h3>
+      <p>It searches, doesn't like the result, searches the same thing again. The step limit catches it. Clearer tool descriptions prevent it.</p>
+    </div>
+    <div class="card">
+      <p class="tell">Tell: it did something you'd undo</p>
+      <h3>It acted too freely</h3>
+      <p>Anything irreversible — sending, paying, deleting — should draft and wait for a person. Give it read access widely and write access grudgingly.</p>
+    </div>
+  </div>
+
+  <section class="col">
+    <p class="eyebrow">Vocabulary</p>
+    <h2>The words people will use at you</h2>
+    <dl class="gloss">
+      <div>
+        <dt>LLM</dt>
+        <dd>The next-word-guessing machine at the centre of all of it.</dd>
+      </div>
+      <div>
+        <dt>token</dt>
+        <dd>A chunk of a word — roughly ¾ of a word. Models read and are billed in these, not in words.</dd>
+      </div>
+      <div>
+        <dt>prompt</dt>
+        <dd>Everything you send the model in one go: instructions, history, retrieved documents, and the actual question.</dd>
+      </div>
+      <div>
+        <dt>context window</dt>
+        <dd>How much it can hold at once. Go over and the oldest material silently drops out.</dd>
+      </div>
+      <div>
+        <dt>system prompt</dt>
+        <dd>The standing instructions at the top of every conversation. Where most behaviour is actually set.</dd>
+      </div>
+      <div>
+        <dt>tool / function call</dt>
+        <dd>The model writing a request for something to be done, which your code then does.</dd>
+      </div>
+      <div>
+        <dt>agent</dt>
+        <dd>A model in a loop with tools, deciding its own next step.</dd>
+      </div>
+      <div>
+        <dt>RAG</dt>
+        <dd>Looking up relevant text and pasting it into the prompt before asking.</dd>
+      </div>
+      <div>
+        <dt>embedding</dt>
+        <dd>Text turned into numbers so that similar meanings sit near each other. What makes search-by-meaning possible.</dd>
+      </div>
+      <div>
+        <dt>vector database</dt>
+        <dd>Where those numbers live, built to answer "what's closest to this?" quickly.</dd>
+      </div>
+      <div>
+        <dt>hallucination</dt>
+        <dd>Confident invention. Not a bug being fixed — a direct consequence of how the thing works.</dd>
+      </div>
+      <div>
+        <dt>temperature</dt>
+        <dd>How much randomness in picking each word. Low for facts and formats, higher for writing that shouldn't sound identical every time.</dd>
+      </div>
+      <div>
+        <dt>fine-tuning</dt>
+        <dd>Further training on your own examples. Good for style and format, bad for teaching facts — that's RAG's job.</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="col">
+    <p class="eyebrow">One last thing</p>
+    <h2>The test for whether you've got it</h2>
+    <p>If someone describes an AI product to you, you should now be able to ask three questions and understand nearly all of it:</p>
+    <ul>
+      <li><strong>What can it actually do</strong> — what tools does it have, and which of them change something in the real world?</li>
+      <li><strong>Where does its knowledge come from</strong> — training, or documents retrieved at the moment of asking?</li>
+      <li><strong>Who checks it</strong> — what happens between the model deciding something and that decision taking effect?</li>
+    </ul>
+    <p>That third question is the one most people never ask, and it's usually where the interesting answer is.</p>
+  </section>
+
+  <footer class="end col">
+    <p>Nothing here requires you to trust the machine — only to know what it's doing.<br>Go build something small and narrow. It'll teach you more than the next guide will.</p>
+  </footer>
+
+</div>
